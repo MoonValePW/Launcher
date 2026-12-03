@@ -8,7 +8,7 @@ use pixel_legacy_update::store::{Store, write_atomic};
 use serde::{Deserialize, Serialize};
 
 pub const ART_PACKAGE: &str = "launcher-art";
-pub const LAUNCHER_BUILD: u64 = 2;
+pub const LAUNCHER_BUILD: u64 = 4;
 
 #[cfg(target_os = "windows")]
 pub const LAUNCHER_PACKAGE: &str = "launcher-windows";
