@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Legacy</title>
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="bg" id="bg"></div>
+<div class="shade"></div>
+
+<header class="titlebar" data-tauri-drag-region>
+  <img class="art-icon titleicon" alt="" data-tauri-drag-region>
+  <span data-tauri-drag-region>Pixel Legacy</span>
+  <span class="spacer" data-tauri-drag-region></span>
+  <button class="winbtn" id="minimize" aria-label="Minimize">&#8212;</button>
+  <button class="winbtn close" id="close" aria-label="Close">&#10005;</button>
+</header>
+
+<nav class="nav">
+  <button class="tab on" data-tab="news"><img class="art" data-art="tab-news.png" alt=""><span>News</span></button>
+  <button class="tab" data-tab="settings"><img class="art" data-art="tab-settings.png" alt=""><span>Settings</span></button>
+</nav>
+
+<section class="brand">
+  <img class="art-icon brandicon" alt="">
+  <div>
+    <div class="brandtitle">PIXEL LEGACY</div>
+    <div class="brandsub" id="headline"></div>
+  </div>
+</section>
+
+<section class="panel" id="panel-news">
+  <div class="panelhead">NEWS</div>
+  <div id="news-items"></div>
+  <div class="muted" id="news-empty">No news yet.</div>
+</section>
+
+<section class="panel hidden" id="panel-settings">
+  <div class="panelhead">SETTINGS</div>
+  <label class="row">
+    <span>Update channel</span>
+    <select id="channel">
+      <option value="production">Release</option>
+      <option value="staging">Staging (testers)</option>
+    </select>
+  </label>
+  <label class="row">
+    <span>Update automatically</span>
+    <input type="checkbox" id="auto-update">
+  </label>
+  <div class="row"><span>Installed build</span><b id="installed-build">None</b></div>
+  <div class="row"><span>Launcher version</span><b id="launcher-version"></b></div>
+  <div class="actions">
+    <button class="small" id="repair">Repair game files</button>
+    <button class="small" id="open-folder">Open game folder</button>
+  </div>
+</section>
+
+<footer class="bottom">
+  <div class="status">
+    <img class="art refresh" data-art="refresh.png" alt="">
+    <div class="statustext">
+      <div class="title" id="status-title">Starting…</div>
+      <div class="bar hidden" id="bar"><div class="fill" id="bar-fill"></div><span id="bar-text"></span></div>
+      <div class="sub" id="status-sub"></div>
+    </div>
+  </div>
+  <button class="playbtn" id="play" disabled>PLAY</button>
+</footer>
+</body>
+</html>
