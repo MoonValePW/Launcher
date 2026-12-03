@@ -5,15 +5,18 @@ use std::sync::atomic::Ordering;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use pixel_legacy_update::client::{self, Progress};
+use pixel_legacy_update::client::{self, Client, Progress};
+use pixel_legacy_update::hashing::hash_file;
 use pixel_legacy_update::news::News;
 use pixel_legacy_update::paths;
+use pixel_legacy_update::store::Store;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_updater::UpdaterExt;
 
-use crate::state::{ART_PACKAGE, AppState, Channel, GAME_PACKAGE, Settings};
+use crate::state::{
+    ART_PACKAGE, AppState, Channel, GAME_PACKAGE, LAUNCHER_BUILD, LAUNCHER_PACKAGE, Settings,
+};
 
 const MAX_ART_BYTES: u64 = 8 * 1024 * 1024;
 
@@ -31,7 +34,8 @@ pub struct Status {
     ready: bool,
     keys_configured: bool,
     running: bool,
-    launcher_version: &'static str,
+    launcher_version: String,
+    tester: bool,
 }
 
 #[derive(Serialize)]
@@ -61,7 +65,8 @@ fn build_status(state: &AppState) -> Result<Status, String> {
         ready,
         keys_configured: !state.keys.is_empty(),
         running: state.running.load(Ordering::SeqCst),
-        launcher_version: env!("CARGO_PKG_VERSION"),
+        launcher_version: format!("{} (build {LAUNCHER_BUILD})", env!("CARGO_PKG_VERSION")),
+        tester: state.tester(),
     })
 }
 
@@ -226,6 +231,9 @@ pub async fn save_settings(
     auto_update: bool,
 ) -> Result<Status, String> {
     let _guard = state.begin()?;
+    if channel == Channel::Staging && !state.tester() {
+        return Err("Staging is only for testers.".into());
+    }
     state.save_settings(Settings {
         channel,
         auto_update,
@@ -247,14 +255,59 @@ pub async fn open_folder(app: AppHandle, state: State<'_, AppState>) -> Result<(
 
 pub fn spawn_self_update(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let Ok(updater) = app.updater() else {
-            return;
-        };
-        if let Ok(Some(update)) = updater.check().await {
-            let _ = app.emit("launcher-update", update.version.clone());
-            if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
-                app.restart();
-            }
+        let state = app.state::<AppState>();
+        if let Ok(true) = self_update(&app, &state).await {
+            app.exit(0);
         }
     });
+}
+
+pub fn remove_replaced_launcher() {
+    if let Ok(current) = std::env::current_exe() {
+        let _ = std::fs::remove_file(current.with_extension("old"));
+    }
+}
+
+async fn self_update(app: &AppHandle, state: &AppState) -> Result<bool, String> {
+    let channel = Channel::Production;
+    let client = Client::new(
+        channel.url(),
+        concat!("PixelLegacyLauncher/", env!("CARGO_PKG_VERSION")),
+    )
+    .map_err(text)?;
+    let release = client
+        .release(&state.keys, channel.name(), LAUNCHER_PACKAGE)
+        .await
+        .map_err(text)?;
+    let version = release.manifest.version;
+    if version <= LAUNCHER_BUILD {
+        return Ok(false);
+    }
+    let current = std::env::current_exe().map_err(text)?;
+    let guard = state.begin()?;
+    let store = Arc::new(Store::new(&state.root, channel.name(), LAUNCHER_PACKAGE).map_err(text)?);
+    if store.state().map_err(text)?.current != Some(version) {
+        let _ = app.emit("launcher-update", version);
+        client::install(&client, store.clone(), release, false, |_| {})
+            .await
+            .map_err(text)?;
+    }
+    let (fresh, _) = store.launch_path().map_err(text)?;
+    if hash_file(&current).map_err(text)? == hash_file(&fresh).map_err(text)? {
+        return Ok(false);
+    }
+    let _ = app.emit("launcher-update", version);
+    let old = current.with_extension("old");
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(&current, &old).map_err(text)?;
+    if let Err(error) = std::fs::copy(&fresh, &current) {
+        let _ = std::fs::rename(&old, &current);
+        return Err(text(error));
+    }
+    drop(guard);
+    Command::new(&current)
+        .arg("--after-update")
+        .spawn()
+        .map_err(text)?;
+    Ok(true)
 }

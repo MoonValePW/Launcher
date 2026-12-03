@@ -9,6 +9,10 @@ use tauri::Manager;
 use crate::state::AppState;
 
 fn main() {
+    if std::env::args().any(|arg| arg == "--after-update") {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+    commands::remove_replaced_launcher();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
@@ -17,7 +21,6 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let root = app.path().app_local_data_dir()?;
             app.manage(AppState::load(root)?);

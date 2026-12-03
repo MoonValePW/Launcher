@@ -8,6 +8,12 @@ use pixel_legacy_update::store::{Store, write_atomic};
 use serde::{Deserialize, Serialize};
 
 pub const ART_PACKAGE: &str = "launcher-art";
+pub const LAUNCHER_BUILD: u64 = 2;
+
+#[cfg(target_os = "windows")]
+pub const LAUNCHER_PACKAGE: &str = "launcher-windows";
+#[cfg(not(target_os = "windows"))]
+pub const LAUNCHER_PACKAGE: &str = "launcher-linux";
 
 #[cfg(target_os = "windows")]
 pub const GAME_PACKAGE: &str = "windows";
@@ -96,8 +102,16 @@ impl AppState {
         })
     }
 
+    pub fn tester(&self) -> bool {
+        self.root.join("tester").is_file()
+    }
+
     pub fn settings(&self) -> Settings {
-        self.settings.lock().map(|s| s.clone()).unwrap_or_default()
+        let mut settings = self.settings.lock().map(|s| s.clone()).unwrap_or_default();
+        if !self.tester() {
+            settings.channel = Channel::Production;
+        }
+        settings
     }
 
     pub fn save_settings(&self, settings: Settings) -> Result<(), String> {

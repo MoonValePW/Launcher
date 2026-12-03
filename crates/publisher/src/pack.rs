@@ -14,7 +14,13 @@ use walkdir::WalkDir;
 
 use crate::fail::{Fail, Outcome};
 
-pub const PACKAGES: [&str; 3] = ["windows", "linux", "launcher-art"];
+pub const PACKAGES: [&str; 5] = [
+    "windows",
+    "linux",
+    "launcher-art",
+    "launcher-windows",
+    "launcher-linux",
+];
 pub const CHANNELS: [&str; 2] = ["production", "staging"];
 
 const SKIPPED_SUFFIXES: [&str; 3] = [

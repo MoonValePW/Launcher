@@ -63,6 +63,7 @@ function setWorking(value) {
 function renderSettings() {
   if (!status) return;
   ui.channel.value = status.channel;
+  $("channel-row").classList.toggle("hidden", !status.tester);
   ui.autoUpdate.checked = status.auto_update;
   ui.installed.textContent = status.installed
     ? `${status.installed.version}${status.installed.label ? " · " + status.installed.label : ""}`
